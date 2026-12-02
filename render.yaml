@@ -1,21 +1,21 @@
 # ULTRON2.0 — cloud deployment Blueprint.
-# Agent Zero and Agent Canvas are separate web services with separate persistent disks.
+# Free-plan layout: no persistent disks (data is lost on redeploy/spin-down). Turso vars are set in the Render dashboard.
 # Open Interpreter is compiled from the vendored source and embedded in both agent images.
 services:
   - type: web
     name: ultron-agent-zero
     runtime: docker
     region: virginia
-    plan: 1c-2g
+    plan: free
     dockerfilePath: ./deploy/Dockerfile.agent-zero
     dockerContext: .
     healthCheckPath: /api/health
     autoDeployTrigger: commit
-    disk:
-      name: agent-zero-data
-      mountPath: /a0/usr
-      sizeGB: 10
     envVars:
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: BRANCH
         value: local
       - key: PORT
@@ -35,16 +35,16 @@ services:
     name: ultron-agent-canvas
     runtime: docker
     region: virginia
-    plan: 1c-2g
+    plan: free
     dockerfilePath: ./deploy/Dockerfile.agent-canvas
     dockerContext: .
     healthCheckPath: /health
     autoDeployTrigger: commit
-    disk:
-      name: agent-canvas-data
-      mountPath: /home/openhands/.openhands
-      sizeGB: 10
     envVars:
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: PORT
         value: "8000"
       - key: AGENT_CANVAS_ALLOW_LAN_SESSION_KEY
@@ -66,6 +66,10 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
+      - key: TURSO_DATABASE_URL
+        sync: false
+      - key: TURSO_AUTH_TOKEN
+        sync: false
       - key: PORT
         value: "10000"
       - key: AGENT_ZERO_HOSTPORT
