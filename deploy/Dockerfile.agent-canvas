@@ -1,0 +1,31 @@
+# OpenHands Agent Canvas 1.47.0 (the version pinned by the uploaded source)
+# plus the Open Interpreter binary built from the vendored source submodule.
+FROM rust:1.100.1-bookworm AS interpreter-build
+ENV DEBIAN_FRONTEND=noninteractive \
+    CARGO_BUILD_JOBS=2 \
+    OPEN_INTERPRETER_INSTALL_DIR=/opt/ultron/bin \
+    INTERPRETER_HOME=/opt/ultron/openinterpreter-runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential binutils clang cmake git libcap-dev libclang-dev libssl-dev pkg-config \
+    python3 zlib1g-dev libsqlite3-dev libzstd-dev liblz4-dev ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/openinterpreter
+COPY vendor/openinterpreter/ ./
+RUN ./scripts/build-interpreter-release.sh \
+    --install-dir /opt/ultron/bin \
+    --home /opt/ultron/openinterpreter-runtime \
+    --jobs 2 \
+    && test -x /opt/ultron/bin/interpreter
+
+FROM ghcr.io/openhands/agent-canvas:1.47.0
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3t64 libgcc-s1 libstdc++6 zlib1g libsqlite3-0 libzstd1 liblz4-1 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=interpreter-build /opt/ultron /opt/ultron
+RUN chmod -R a+rX /opt/ultron
+ENV PATH="/opt/ultron/bin:${PATH}" \
+    INTERPRETER_HOME=/home/openhands/.openhands \
+    AGENT_CANVAS_ALLOW_LAN_SESSION_KEY=false
+USER openhands
+EXPOSE 8000

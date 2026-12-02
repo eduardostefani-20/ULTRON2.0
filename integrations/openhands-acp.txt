@@ -1,0 +1,10 @@
+OpenHands Agent Canvas -> Settings -> Agent:
+
+Agent type: ACP
+Preset: Custom
+Command: /opt/ultron/bin/interpreter acp
+
+Keep the agent-server on the local Docker backend. Configure model/provider
+credentials under Settings -> Secrets, or set a provider key in the root .env
+and recreate the service. Use the normal workspace selector to choose a folder
+under /projects.

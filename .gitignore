@@ -1,0 +1,8 @@
+.env
+*.log
+.DS_Store
+Thumbs.db
+vendor/**/.env
+vendor/**/node_modules/
+vendor/**/target/
+__pycache__/

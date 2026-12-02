@@ -1,0 +1,106 @@
+name: ultron
+
+services:
+  # Compiles the Open Interpreter source provided in this project once,
+  # then seeds a shared volume used by Agent Zero, Agent Canvas and dashboard.
+  interpreter-runtime:
+    build:
+      context: .
+      dockerfile: Dockerfile.interpreter
+    image: ultron-interpreter-runtime:local
+    container_name: ultron-interpreter-runtime-init
+    volumes:
+      - interpreter-runtime:/runtime
+    restart: "no"
+
+  agent-zero:
+    build:
+      context: ./vendor/agent-zero
+      dockerfile: DockerfileLocal
+    image: ultron-agent-zero:local
+    container_name: ultron-agent-zero
+    depends_on:
+      interpreter-runtime:
+        condition: service_completed_successfully
+    environment:
+      INTERPRETER_HOME: /a0/usr
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+    volumes:
+      - agent-zero-data:/a0/usr
+      - ultron-workspace:/a0/usr/workdir
+      - interpreter-runtime:/opt/ultron:ro
+      - ./config/interpreter/config.toml:/a0/usr/config.toml:ro
+    ports:
+      - "127.0.0.1:5080:80"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    restart: unless-stopped
+
+  openhands:
+    build:
+      context: ./vendor/openhands-agent-canvas
+      dockerfile: docker/Dockerfile
+      args:
+        AGENT_SERVER_IMAGE: ghcr.io/openhands/agent-server:1.65.0-python
+        AGENT_SERVER_VERSION: 1.65.0
+        AUTOMATION_VERSION: 1.37.0
+        VITE_BASE_PATH: /canvas
+    image: ultron-agent-canvas:local
+    container_name: ultron-openhands
+    depends_on:
+      interpreter-runtime:
+        condition: service_completed_successfully
+    environment:
+      # The service is published only on loopback. This permits the local UI
+      # to use the session key without exposing the key to the public internet.
+      AGENT_CANVAS_ALLOW_LAN_SESSION_KEY: "true"
+      LOCAL_BACKEND_API_KEY: ${LOCAL_BACKEND_API_KEY:?Run scripts/start.sh to generate .env first}
+      INTERPRETER_HOME: /home/openhands/.openhands
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
+    volumes:
+      - openhands-data:/home/openhands/.openhands
+      - ultron-workspace:/projects
+      - interpreter-runtime:/opt/ultron:ro
+      - ./config/interpreter/config.toml:/home/openhands/.openhands/config.toml:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ./dashboard
+    image: ultron-dashboard:local
+    container_name: ultron-dashboard
+    depends_on:
+      - agent-zero
+      - openhands
+      - interpreter-runtime
+    volumes:
+      - interpreter-runtime:/opt/ultron:ro
+    environment:
+      PORT: "3000"
+      AGENT_ZERO_HOSTPORT: agent-zero:80
+      AGENT_ZERO_PUBLIC_HOST: http://localhost:5080
+      OPENHANDS_HOSTPORT: openhands:8000
+      OPENHANDS_PUBLIC_HOST: http://localhost:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    restart: unless-stopped
+
+volumes:
+  agent-zero-data:
+  openhands-data:
+  ultron-workspace:
+  interpreter-runtime:

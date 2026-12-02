@@ -1,0 +1,30 @@
+# Build the exact Open Interpreter source bundled in vendor/openinterpreter.
+# Build with the current stable Rust image; this source snapshot does not pin a toolchain file.
+FROM rust:1.100.1-bookworm AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    CARGO_BUILD_JOBS=2 \
+    OPEN_INTERPRETER_INSTALL_DIR=/opt/ultron/bin \
+    INTERPRETER_HOME=/opt/ultron/openinterpreter-runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential binutils clang cmake git libcap-dev libclang-dev libssl-dev pkg-config \
+    python3 zlib1g-dev libsqlite3-dev libzstd-dev liblz4-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/openinterpreter
+COPY vendor/openinterpreter/ ./
+
+RUN ./scripts/build-interpreter-release.sh \
+    --install-dir /opt/ultron/bin \
+    --home /opt/ultron/openinterpreter-runtime \
+    --jobs 2
+
+# The resulting volume is mounted at /opt/ultron in every consumer container.
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates libssl3 libgcc-s1 libstdc++6 zlib1g libsqlite3-0 libzstd1 liblz4-1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /opt/ultron /opt/ultron
+ENTRYPOINT ["/bin/sh", "-lc"]
+CMD ["mkdir -p /runtime && cp -a /opt/ultron/. /runtime/ && test -x /runtime/bin/interpreter && echo 'Open Interpreter runtime seeded.'"]

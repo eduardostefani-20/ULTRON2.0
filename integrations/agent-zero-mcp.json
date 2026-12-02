@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "open-interpreter": {
+      "command": "/opt/ultron/bin/interpreter",
+      "args": ["mcp-server"],
+      "env": {
+        "INTERPRETER_HOME": "/a0/usr"
+      }
+    }
+  }
+}

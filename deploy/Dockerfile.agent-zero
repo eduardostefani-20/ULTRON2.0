@@ -1,0 +1,40 @@
+# ULTRON / Agent Zero + Open Interpreter (compiled from the pinned upstream source).
+# Build context must be the repository root; Render checks out the pinned git submodules.
+FROM rust:1.100.1-bookworm AS interpreter-build
+ENV DEBIAN_FRONTEND=noninteractive \
+    CARGO_BUILD_JOBS=2 \
+    OPEN_INTERPRETER_INSTALL_DIR=/opt/ultron/bin \
+    INTERPRETER_HOME=/opt/ultron/openinterpreter-runtime
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential binutils clang cmake git libcap-dev libclang-dev libssl-dev pkg-config \
+    python3 zlib1g-dev libsqlite3-dev libzstd-dev liblz4-dev ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src/openinterpreter
+COPY vendor/openinterpreter/ ./
+RUN ./scripts/build-interpreter-release.sh \
+    --install-dir /opt/ultron/bin \
+    --home /opt/ultron/openinterpreter-runtime \
+    --jobs 2 \
+    && test -x /opt/ultron/bin/interpreter
+
+# Agent Zero's supported local-source build, preserving its upstream install flow.
+FROM agent0ai/agent-zero-base:latest AS agent-zero
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libssl3t64 libgcc-s1 libstdc++6 zlib1g libsqlite3-0 libzstd1 liblz4-1 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+ARG BRANCH=local
+ENV BRANCH=${BRANCH} \
+    WEB_UI_HOST=0.0.0.0 \
+    WEB_UI_PORT=5000 \
+    INTERPRETER_HOME=/a0/usr
+COPY vendor/agent-zero/docker/run/fs/ /
+COPY vendor/agent-zero/ /git/agent-zero/
+COPY --from=interpreter-build /opt/ultron /opt/ultron
+RUN bash /ins/pre_install.sh ${BRANCH} \
+    && bash /ins/install_A0.sh ${BRANCH} \
+    && bash /ins/install_additional.sh ${BRANCH} \
+    && bash /ins/install_A02.sh ${BRANCH} \
+    && bash /ins/post_install.sh ${BRANCH} \
+    && chmod +x /exe/initialize.sh /exe/run_A0.sh /exe/run_searxng.sh /exe/run_tunnel_api.sh
+EXPOSE 80
+CMD ["/exe/initialize.sh", "local"]

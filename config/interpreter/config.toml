@@ -1,0 +1,5 @@
+# Safe starting point for the shared Open Interpreter runtime.
+# File writes and commands are constrained to the selected project workspace.
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+personality = "pragmatic"

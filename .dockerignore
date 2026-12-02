@@ -1,0 +1,13 @@
+.env
+.git
+**/.git
+**/node_modules
+**/target
+**/.venv
+**/__pycache__
+**/*.pyc
+workspace/
+data/
+*.log
+.DS_Store
+Thumbs.db
